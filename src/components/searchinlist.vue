@@ -62,7 +62,7 @@
           <el-button type="danger" plain icon="el-icon-delete" @click=deleteRow size="mini">删除</el-button>
         </div>
       </div>
-      <div class="table" id="luckysheet">
+      <div class="table luckysheet-search-container" :id="sheetContainerId">
 
       </div>
     </div>
@@ -70,31 +70,16 @@
 </template>
 
 <script>
-import 'luckysheet/dist/plugins/css/pluginsCss.css';
-import 'luckysheet/dist/plugins/plugins.css';
-import '../../public/luckysheet/dist/css/luckysheet.css';
-import 'luckysheet/dist/assets/iconfont/iconfont.css';
+// 必须先加载 luckysheet 的外部依赖（替代 index.html 中的 plugin.js <script>）
+import '@/luckysheet-plugins'
 
+import 'luckysheet/dist/plugins/css/pluginsCss.css'
+import 'luckysheet/dist/plugins/plugins.css'
+import 'luckysheet/dist/css/luckysheet.css'
+import 'luckysheet/dist/assets/iconfont/iconfont.css'
+import './searchinlist.css'
 
 import papaCSV from 'papaparse'
-import Vue from 'vue'
-import '../../public/search_inlist.css'
-//import CryptoApi from 'crypto-api/src/index.mjs';
-//Cannot find module 'core-js/library/xxx' when import element-ui #2275
-//npm i async-validato@1.11.5
-// var $ = require( "jquery" );
-// var uuid = require( "uuid" );
-// var clipboard   = require( "clipboard-js" );
-// var spectrum  = require( "spectrum-colorpicker" );
-// var jqueryUi = require( "jquery-ui" );
-// var mousewheel   = require( "jquery.mousewheel" );
-// var html2canvas   = require( "html2canvas" );
-// var localforage     = require( "localforage" );
-// var lodash   = require( "lodash" );
-// var jStat     = require( "jStat" );
-// var CryptoApi = {};
-// $.sPage= function (){};
-
 import luckySheet from 'luckysheet'
 import luckyExcel from 'luckyexcel'
 
@@ -224,8 +209,10 @@ export default {
       searchCol: "",
       colOptions: [],
       headerRow: null,//首行设置为表头
+      // 容器 id 按组件实例生成，避免多实例互相覆盖
+      sheetContainerId: 'luckysheet-' + this._uid,
       sheetOptions: {
-        container: 'luckysheet',
+        container: 'luckysheet-' + this._uid,
         lang: 'zh',
         showinfobar: false,
         showtoolbar: false,
@@ -640,13 +627,26 @@ export default {
     }
     this.colOptions = supportColsConfig[this.tableName];
     this.loadSheet();
-    //监听用户粘贴操作
-    document.addEventListener('paste', (ev) => {
-      ev.clipboardData.items[0].getAsString(text => {
+    //监听用户粘贴操作（保存引用，组件销毁时解绑）
+    this.pasteHandler = (ev) => {
+      const items = ev.clipboardData && ev.clipboardData.items
+      if (!items || !items[0]) {
+        return
+      }
+      items[0].getAsString(text => {
         console.log(text);
         _this.parseCSV(text)
       });
-    });
+    };
+    document.addEventListener('paste', this.pasteHandler);
+  },
+  beforeDestroy() {
+    if (this.pasteHandler) {
+      document.removeEventListener('paste', this.pasteHandler)
+    }
+    if (luckySheet && typeof luckySheet.destroy === 'function') {
+      luckySheet.destroy()
+    }
   }
 }
 </script>
